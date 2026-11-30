@@ -336,6 +336,39 @@
             color: white;
         }
 
+        /* One chip per item type, below the section header. Wraps rather
+           than scrolling, since the list grows with the library's data. */
+        .type-filter {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .type-filter a {
+            padding: 0.25rem 0.7rem;
+            border: 1px solid #667eea;
+            border-radius: 999px;
+            color: #667eea;
+            text-decoration: none;
+            font-size: 0.85rem;
+            transition: background-color 0.3s;
+        }
+
+        .type-filter a:hover {
+            background: #eef0fc;
+        }
+
+        .type-filter a[aria-current="page"] {
+            background: #667eea;
+            color: white;
+        }
+
+        .type-count {
+            margin-left: 0.35rem;
+            opacity: 0.7;
+        }
+
         .last-updated {
             color: #666;
             font-size: 0.9rem;
@@ -903,11 +936,11 @@
                     Dewey Library Tracker
                 </a>
                 <nav class="nav-links">
-                    <a href="<%= with_format("/", @format) %>">Dashboard</a>
+                    <a href="<%= with_format("/", @format, @type) %>">Dashboard</a>
                     <% if @data && @data[:stats] && @data[:stats][:patrons] %>
                         <% @data[:stats][:patrons].each do |patron| %>
                             <% checkout_count = @data[:stats][:checkouts_by_patron]&.fetch(patron, 0) || 0 %>
-                            <a href="<%= with_format("/patron/#{ERB::Util.url_encode(patron)}", @format) %>"
+                            <a href="<%= with_format("/patron/#{ERB::Util.url_encode(patron)}", @format, @type) %>"
                                title="<%= patron %> has <%= checkout_count %> <%= (checkout_count == 1) ? "checkout" : "checkouts" %>">
                                 <%= patron %><span class="nav-count"><%= checkout_count %></span>
                             </a>

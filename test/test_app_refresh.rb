@@ -172,6 +172,51 @@ class TestAppRefresh < Minitest::Test
     assert_equal ["Persuasion"], titles
   end
 
+  def test_type_chips_list_the_types_in_the_data
+    seed_mixed_formats
+
+    get "/"
+    assert_includes last_response.body, 'href="/?type=Book"'
+    assert_includes last_response.body, 'href="/?type=eBook"'
+
+    # Under a format, only that format's types are offered.
+    get "/?format=physical"
+    assert_includes last_response.body, 'href="/?format=physical&amp;type=Book"'
+    refute_includes last_response.body, "type=eBook"
+  end
+
+  def test_type_filter_narrows_the_page_and_is_kept_in_links
+    seed_mixed_formats
+
+    get "/?format=digital&type=eBook"
+    assert_includes last_response.body, "Persuasion"
+    refute_includes last_response.body, "Moby-Dick"
+    # Choosing the current chip again goes back to the whole format.
+    assert_match %r{href="/\?format=digital" aria-current="page">\s*eBook}, last_response.body
+    assert_includes last_response.body, 'href="/patron/Josh?format=digital&type=eBook"'
+
+    get "/patron/Josh?type=Book"
+    assert_includes last_response.body, "Moby-Dick"
+    refute_includes last_response.body, "Persuasion"
+  end
+
+  def test_a_type_nobody_has_offers_a_way_back
+    seed_mixed_formats
+
+    get "/?type=%3Cb%3EVinyl"
+    assert_includes last_response.body, "No &lt;b&gt;Vinyl items right now"
+    refute_includes last_response.body, "<b>Vinyl"
+  end
+
+  def test_api_accepts_the_type_filter
+    seed_mixed_formats
+
+    get "/api/status?type=Book"
+    body = JSON.parse(last_response.body)
+    assert_equal ["Moby-Dick"], body["checkouts"].map { |i| i["title"] }
+    assert_equal({"Book" => 1}, body["types"]["physical"])
+  end
+
   # A patron's page shows only their own failures.
   def test_patron_page_shows_only_that_patrons_failures
     store = DeweyApp.shared_data_store

@@ -7,6 +7,19 @@ the work landed on `main` rather than by version number. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) loosely: each entry
 says what changed from a user's point of view, not which files moved.
 
+## 2026-11-30
+
+### Added
+
+- **The dashboard and patron pages can show a single format, such as DVDs,
+  eBooks or graphic novels.** A row of chips under the page title lists every
+  format in the current data, with a count beside each. Choosing one narrows
+  the tables and stat cards to it. Choosing it again goes back to the whole
+  group. Under Physical or Digital, only that group's formats are listed. The
+  choice is kept in the URL and carries over when moving between patrons.
+  `/api/status` and `/api/patron/:name` accept `?type=` (for example
+  `?type=DVD`) and now return the per-format counts as `types`.
+
 ## 2026-11-20
 
 ### Changed

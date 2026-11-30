@@ -1,0 +1,20 @@
+<%#
+  One chip per item type in the current data ("Book 12", "DVD 3"), under the
+  All / Physical / Digital toggle. With a format chosen only that format's
+  types are listed. Choosing a chip narrows to that type; choosing it again
+  goes back to the whole format. The counts cover the page's items whatever
+  the filter, so they say what each chip would show.
+%>
+<% groups = @format ? [@format] : DataStore::FORMATS %>
+<% types = groups.flat_map { |group| (types_by_format[group] || {}).to_a } %>
+<% types << [@type, 0] if @type && types.none? { |type, _| type == @type } %>
+<% unless types.empty? %>
+    <nav class="type-filter" aria-label="Show items of one type">
+        <% types.each do |type, count| %>
+            <% current = type == @type %>
+            <a href="<%= Rack::Utils.escape_html(with_format(base_path, @format, current ? nil : type)) %>"<%= ' aria-current="page"' if current %>>
+                <%= Rack::Utils.escape_html(type) %><span class="type-count"><%= count %></span>
+            </a>
+        <% end %>
+    </nav>
+<% end %>

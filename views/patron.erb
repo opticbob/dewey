@@ -11,7 +11,7 @@
             </div>
         <% end %>
         <div>
-            <a href="<%= with_format("/", @format) %>" style="margin-right: 1rem; color: #667eea; text-decoration: none;">← Back to Family Dashboard</a>
+            <a href="<%= with_format("/", @format, @type) %>" style="margin-right: 1rem; color: #667eea; text-decoration: none;">← Back to Family Dashboard</a>
             <form method="post" action="/refresh" style="display: inline;">
                 <button type="submit" class="refresh-btn">🔄 Refresh Now</button>
             </form>
@@ -19,10 +19,12 @@
     </div>
 </div>
 
+<%= erb :_type_filter, locals: { base_path: patron_path, types_by_format: (@data && @data[:types]) || {} } %>
+
 <%= erb :_scrape_failures, locals: { failures: @scrape_failures } %>
 
 <% if @data && @data[:stats] %>
-    <%= erb :_stats_grid, locals: { stats: @data[:stats], show_patrons: false, show_breakdown: @format.nil? } %>
+    <%= erb :_stats_grid, locals: { stats: @data[:stats], show_patrons: false, show_breakdown: @format.nil? && @type.nil? } %>
 <% end %>
 
 <% if @data && @data[:checkouts] && !@data[:checkouts].empty? %>
@@ -36,8 +38,8 @@
 <% if (!@data || (@data[:checkouts]&.empty? && @data[:holds]&.empty?)) %>
     <div class="empty-state">
         <div class="empty-state-icon">📚</div>
-        <% if @format %>
-            <h3><%= @patron_name %> has no <%= @format %> items right now</h3>
+        <% if @format || @type %>
+            <h3><%= @patron_name %> has no <%= Rack::Utils.escape_html(@type || @format) %> items right now</h3>
             <p><a href="<%= patron_path %>">Show all items</a></p>
         <% else %>
             <h3><%= @patron_name %> has no current library activity</h3>

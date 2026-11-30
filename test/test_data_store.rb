@@ -283,6 +283,31 @@ class TestDataStore < Minitest::Test
     assert_equal 1, data[:stats][:total_checkouts]
   end
 
+  def test_type_filter_keeps_only_that_type
+    seed_mixed_formats
+
+    data = @store.get_all_data(type: "DVD")
+    assert_empty data[:checkouts]
+    assert_equal %w[dvd], data[:holds].map { |i| i["item_id"] }
+    assert_equal 1, data[:stats][:total_holds]
+
+    patron = @store.get_patron_data("Josh", format: "physical", type: "Book")
+    assert_equal %w[book], patron[:checkouts].map { |i| i["item_id"] }
+    assert_empty patron[:holds]
+  end
+
+  # The chip counts ignore the filters, so every type stays choosable, and
+  # leave out untyped items, which no chip could select.
+  def test_types_are_counted_by_format_whatever_the_filter
+    seed_mixed_formats
+
+    expected = {"physical" => {"Book" => 1, "DVD" => 1},
+                "digital" => {"eAudiobook" => 1, "eBook" => 1}}
+    assert_equal expected, @store.get_all_data(format: "digital", type: "eBook")[:types]
+    assert_equal({"physical" => {"Book" => 1, "DVD" => 1}, "digital" => {"eBook" => 1}},
+      @store.get_patron_data("Josh", type: "DVD")[:types])
+  end
+
   def test_stats_count_holds_ready_for_pickup
     @store.save_holds([
       hold(item_id: "r1", status: "ready"),

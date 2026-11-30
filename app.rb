@@ -5,6 +5,7 @@ require "rufus-scheduler"
 require "json"
 require "logger"
 require "date"
+require "uri"
 require_relative "lib/data_store"
 require_relative "lib/library_scraper"
 require_relative "lib/item_tracker"
@@ -137,7 +138,8 @@ class DeweyApp < Sinatra::Base
   # Web Dashboard Routes
   get "/" do
     @format = format_filter
-    @data = @data_store.get_all_data(format: @format)
+    @type = type_filter
+    @data = @data_store.get_all_data(format: @format, type: @type)
     @scrape_failures = @data_store.get_recent_scrape_failures
     erb :dashboard
   end
@@ -145,7 +147,8 @@ class DeweyApp < Sinatra::Base
   get "/patron/:name" do
     patron_name = params[:name]
     @format = format_filter
-    @data = @data_store.get_patron_data(patron_name, format: @format)
+    @type = type_filter
+    @data = @data_store.get_patron_data(patron_name, format: @format, type: @type)
     @patron_name = patron_name
     # Only this patron's failures: another patron's login trouble says nothing
     # about whether this page's data is current.
@@ -168,11 +171,11 @@ class DeweyApp < Sinatra::Base
 
   # API Routes for Home Assistant
   get "/api/status" do
-    json @data_store.get_all_data(format: format_filter)
+    json @data_store.get_all_data(format: format_filter, type: type_filter)
   end
 
   get "/api/patron/:name" do
-    json @data_store.get_patron_data(params[:name], format: format_filter)
+    json @data_store.get_patron_data(params[:name], format: format_filter, type: type_filter)
   end
 
   get "/api/missing-items" do
@@ -253,9 +256,17 @@ class DeweyApp < Sinatra::Base
       params[:format] if DataStore::FORMATS.include?(params[:format])
     end
 
-    # A link to `path` that keeps the given format filter.
-    def with_format(path, format)
-      format ? "#{path}?format=#{format}" : path
+    # The ?type= filter: one item type as the library names it ("DVD",
+    # "eBook"), or nil. A type nobody has gives an empty page, which offers a
+    # way back to all items.
+    def type_filter
+      params[:type] unless params[:type].to_s.strip.empty?
+    end
+
+    # A link to `path` that keeps the given format and type filters.
+    def with_format(path, format, type = nil)
+      query = URI.encode_www_form({format: format, type: type}.compact)
+      query.empty? ? path : "#{path}?#{query}"
     end
 
     # A StoryGraph search for the item, or nil for things StoryGraph doesn't

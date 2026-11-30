@@ -52,38 +52,43 @@ class DataStore
     read_json_file("holds.json")&.dig("holds") || []
   end
 
-  # `format` is "physical", "digital" or nil for everything. The items and
-  # every stat follow the filter, but the patron list is built from all items
-  # so a patron with only digital items stays in the header under "Physical".
-  def get_all_data(format: nil)
+  # `format` is "physical", "digital" or nil for everything, and `type`
+  # narrows further to one item type ("DVD", "eBook"). The items and every
+  # stat follow the filters, but the patron list is built from all items so a
+  # patron with only digital items stays in the header under "Physical".
+  # `types` counts every item by type, grouped physical/digital, for the
+  # filter's chips; it ignores the filters so the other choices stay visible.
+  def get_all_data(format: nil, type: nil)
     checkouts_data = read_json_file("checkouts.json") || {}
     holds_data = read_json_file("holds.json") || {}
 
     checkouts = checkouts_data["checkouts"] || []
     holds = holds_data["holds"] || []
-    shown_checkouts = filter_by_format(checkouts, format)
-    shown_holds = filter_by_format(holds, format)
+    shown_checkouts = filter_items(checkouts, format, type)
+    shown_holds = filter_items(holds, format, type)
 
     {
       checkouts: sort_checkouts(shown_checkouts),
       holds: sort_holds(shown_holds),
       stats: calculate_stats(shown_checkouts, shown_holds, checkouts + holds),
+      types: count_types(checkouts + holds),
       last_updated: [checkouts_data["last_updated"], holds_data["last_updated"]].compact.max
     }
   end
 
-  def get_patron_data(patron_name, format: nil)
+  def get_patron_data(patron_name, format: nil, type: nil)
     all_data = get_all_data
 
     checkouts = all_data[:checkouts].select { |item| item["patron_name"] == patron_name }
     holds = all_data[:holds].select { |item| item["patron_name"] == patron_name }
-    shown_checkouts = filter_by_format(checkouts, format)
-    shown_holds = filter_by_format(holds, format)
+    shown_checkouts = filter_items(checkouts, format, type)
+    shown_holds = filter_items(holds, format, type)
 
     {
       checkouts: shown_checkouts,
       holds: shown_holds,
       stats: calculate_stats(shown_checkouts, shown_holds, checkouts + holds),
+      types: count_types(checkouts + holds),
       patron_name: patron_name,
       last_updated: all_data[:last_updated]
     }
@@ -380,11 +385,23 @@ class DataStore
     File.write(file_path, JSON.pretty_generate(data))
   end
 
-  def filter_by_format(items, format)
-    case format
+  def filter_items(items, format, type)
+    items = case format
     when "digital" then items.select { |item| self.class.digital?(item) }
     when "physical" then items.reject { |item| self.class.digital?(item) }
     else items
+    end
+    type ? items.select { |item| item["type"] == type } : items
+  end
+
+  # {"physical" => {"Book" => 3, "DVD" => 1}, "digital" => {"eBook" => 2}},
+  # each group sorted by name. Untyped items have nothing to filter on, so
+  # they are left out.
+  def count_types(items)
+    tallies = items.map { |item| item["type"] }.compact.tally
+    FORMATS.to_h do |format|
+      group = tallies.select { |type, _| (format == "digital") == self.class.digital_type?(type) }
+      [format, group.sort_by { |type, _| type.downcase }.to_h]
     end
   end
 
