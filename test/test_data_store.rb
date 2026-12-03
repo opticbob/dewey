@@ -191,6 +191,21 @@ class TestDataStore < Minitest::Test
     assert_equal({"Josh" => 2, "Jett" => 1, "Ada" => 0}, stats[:checkouts_by_patron])
   end
 
+  # A configured patron with nothing out has no items to be found in, but
+  # still needs a header link.
+  def test_stats_list_configured_patrons_with_no_items
+    ENV["PATRON_1_NAME"] = "Josh"
+    ENV["PATRON_2_NAME"] = "Axel"
+    @store.save_checkouts([checkout(item_id: "1", patron_name: "Josh")])
+
+    stats = @store.get_all_data[:stats]
+    assert_equal %w[Axel Josh], stats[:patrons]
+    assert_equal({"Josh" => 1, "Axel" => 0}, stats[:checkouts_by_patron])
+  ensure
+    ENV.delete("PATRON_1_NAME")
+    ENV.delete("PATRON_2_NAME")
+  end
+
   def test_stats_split_digital_and_physical
     @store.save_checkouts([
       checkout(item_id: "1", type: "eBook"),

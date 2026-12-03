@@ -1,6 +1,7 @@
 require "json"
 require "fileutils"
 require "time"
+require_relative "patron_config"
 
 class DataStore
   # Item types the library delivers online, matched as substrings so that
@@ -70,7 +71,10 @@ class DataStore
     {
       checkouts: sort_checkouts(shown_checkouts),
       holds: sort_holds(shown_holds),
-      stats: calculate_stats(shown_checkouts, shown_holds, checkouts + holds),
+      # Configured patrons are listed even with nothing out, or a new or
+      # empty account would have no link in the header.
+      stats: calculate_stats(shown_checkouts, shown_holds,
+        patron_names_in(checkouts + holds) | PatronConfig.names),
       types: count_types(checkouts + holds),
       last_updated: [checkouts_data["last_updated"], holds_data["last_updated"]].compact.max
     }
@@ -87,7 +91,7 @@ class DataStore
     {
       checkouts: shown_checkouts,
       holds: shown_holds,
-      stats: calculate_stats(shown_checkouts, shown_holds, checkouts + holds),
+      stats: calculate_stats(shown_checkouts, shown_holds, [patron_name]),
       types: count_types(checkouts + holds),
       patron_name: patron_name,
       last_updated: all_data[:last_updated]
@@ -405,9 +409,13 @@ class DataStore
     end
   end
 
-  # `everyone` is the unfiltered item list, used only to decide which patrons
-  # appear; the counts come from the (possibly filtered) checkouts and holds.
-  def calculate_stats(checkouts, holds, everyone = checkouts + holds)
+  def patron_names_in(items)
+    items.map { |item| item["patron_name"] }.compact.uniq
+  end
+
+  # `patron_names` decides which patrons appear, independent of any filter;
+  # the counts come from the (possibly filtered) checkouts and holds.
+  def calculate_stats(checkouts, holds, patron_names = patron_names_in(checkouts + holds))
     today = Date.today
     due_soon_days = ENV.fetch("DUE_SOON_DAYS", "5").to_i
     due_soon_threshold = today + due_soon_days
@@ -446,11 +454,10 @@ class DataStore
       items_overdue: items_overdue,
       items_due_soon: items_due_soon,
       due_soon_days: due_soon_days,
-      patrons: everyone.map { |item| item["patron_name"] }.uniq.compact.sort,
+      patrons: patron_names.sort,
       # Per-patron checkout counts, for the header links. A patron with only
-      # holds still needs an entry, so default every known name to zero.
-      checkouts_by_patron: everyone.map { |item| item["patron_name"] }.compact.uniq
-        .each_with_object({}) { |name, counts| counts[name] = 0 }
+      # holds, or nothing at all, still needs an entry, so default to zero.
+      checkouts_by_patron: patron_names.to_h { |name| [name, 0] }
         .merge(checkouts.map { |item| item["patron_name"] }.compact.tally)
     }
   end

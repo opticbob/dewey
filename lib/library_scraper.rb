@@ -4,6 +4,7 @@ require "digest"
 require "uri"
 require "fileutils"
 require_relative "item_tracker"
+require_relative "patron_config"
 
 class LibraryScraper
   # Raised when a scrape cannot be completed in full. Partial results must not
@@ -147,19 +148,7 @@ class LibraryScraper
   private
 
   def get_patron_configs
-    patrons = []
-    i = 1
-
-    while ENV["PATRON_#{i}_NAME"]
-      patrons << {
-        name: ENV["PATRON_#{i}_NAME"],
-        username: ENV["PATRON_#{i}_USER"],
-        password: ENV["PATRON_#{i}_PASS"]
-      }
-      i += 1
-    end
-
-    patrons
+    PatronConfig.all
   end
 
   # Each patron gets a fresh browser context, so cookies and the logged-in

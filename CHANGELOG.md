@@ -7,6 +7,15 @@ the work landed on `main` rather than by version number. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) loosely: each entry
 says what changed from a user's point of view, not which files moved.
 
+## 2026-12-03
+
+### Fixed
+
+- **A patron with nothing checked out and no holds now appears in the
+  header.** The header built its patron links from the items on file, so a
+  new or empty account was scraped every hour but had no link to its page.
+  Every patron set in `.env` is now listed, at zero if they have nothing out.
+
 ## 2026-11-30
 
 ### Added
