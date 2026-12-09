@@ -2,8 +2,9 @@
   One chip per item type in the current data ("Book 12", "DVD 3"), under the
   All / Physical / Digital toggle. With a format chosen only that format's
   types are listed. Choosing a chip narrows to that type; choosing it again
-  goes back to the whole format. The counts cover the page's items whatever
-  the filter, so they say what each chip would show.
+  goes back to the whole format. The counts are the page's checkouts,
+  whatever the filter; holds are not counted, but a type found only on holds
+  still gets a chip, at zero.
 %>
 <% groups = @format ? [@format] : DataStore::FORMATS %>
 <% types = groups.flat_map { |group| (types_by_format[group] || {}).to_a } %>

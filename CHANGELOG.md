@@ -7,6 +7,16 @@ the work landed on `main` rather than by version number. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) loosely: each entry
 says what changed from a user's point of view, not which files moved.
 
+## 2026-12-09
+
+### Changed
+
+- **The format chips now count checked-out items only.** Holds no longer add
+  to the number beside each format, so "DVD 3" means three DVDs at home. A
+  format you only have on hold still gets a chip, at 0, and choosing it still
+  shows those holds. The `types` counts from `/api/status` and
+  `/api/patron/:name` change the same way.
+
 ## 2026-12-03
 
 ### Fixed

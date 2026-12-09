@@ -75,7 +75,7 @@ class DataStore
       # empty account would have no link in the header.
       stats: calculate_stats(shown_checkouts, shown_holds,
         patron_names_in(checkouts + holds) | PatronConfig.names),
-      types: count_types(checkouts + holds),
+      types: count_types(checkouts, holds),
       last_updated: [checkouts_data["last_updated"], holds_data["last_updated"]].compact.max
     }
   end
@@ -92,7 +92,7 @@ class DataStore
       checkouts: shown_checkouts,
       holds: shown_holds,
       stats: calculate_stats(shown_checkouts, shown_holds, [patron_name]),
-      types: count_types(checkouts + holds),
+      types: count_types(checkouts, holds),
       patron_name: patron_name,
       last_updated: all_data[:last_updated]
     }
@@ -399,10 +399,12 @@ class DataStore
   end
 
   # {"physical" => {"Book" => 3, "DVD" => 1}, "digital" => {"eBook" => 2}},
-  # each group sorted by name. Untyped items have nothing to filter on, so
-  # they are left out.
-  def count_types(items)
-    tallies = items.map { |item| item["type"] }.compact.tally
+  # each group sorted by name. The counts are checkouts only; a type found
+  # only on holds is listed at zero so its holds can still be filtered to.
+  # Untyped items have nothing to filter on, so they are left out.
+  def count_types(checkouts, holds)
+    tallies = holds.map { |item| item["type"] }.compact.to_h { |type| [type, 0] }
+      .merge(checkouts.map { |item| item["type"] }.compact.tally)
     FORMATS.to_h do |format|
       group = tallies.select { |type, _| (format == "digital") == self.class.digital_type?(type) }
       [format, group.sort_by { |type, _| type.downcase }.to_h]

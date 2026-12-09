@@ -312,14 +312,15 @@ class TestDataStore < Minitest::Test
   end
 
   # The chip counts ignore the filters, so every type stays choosable, and
-  # leave out untyped items, which no chip could select.
+  # leave out untyped items, which no chip could select. They count
+  # checkouts only: DVD and eAudiobook are on hold, so they are listed at 0.
   def test_types_are_counted_by_format_whatever_the_filter
     seed_mixed_formats
 
-    expected = {"physical" => {"Book" => 1, "DVD" => 1},
-                "digital" => {"eAudiobook" => 1, "eBook" => 1}}
+    expected = {"physical" => {"Book" => 1, "DVD" => 0},
+                "digital" => {"eAudiobook" => 0, "eBook" => 1}}
     assert_equal expected, @store.get_all_data(format: "digital", type: "eBook")[:types]
-    assert_equal({"physical" => {"Book" => 1, "DVD" => 1}, "digital" => {"eBook" => 1}},
+    assert_equal({"physical" => {"Book" => 1, "DVD" => 0}, "digital" => {"eBook" => 1}},
       @store.get_patron_data("Josh", type: "DVD")[:types])
   end
 
