@@ -350,6 +350,45 @@ class TestLibraryScraper < Minitest::Test
     refute @scraper.send(:has_next_page?, RaisingPage.new, 1)
   end
 
+  # --- page_url -----------------------------------------------------------
+
+  # BiblioCommons moved checkouts to /v2/checkedout/out. A built
+  # /v2/checkedout?page=2 showed page 2 and then switched to page 1 while it
+  # was being read, so the library's own link is followed instead.
+  def test_page_url_follows_the_librarys_link
+    href = "https://example.test/v2/checkedout/out?page=2"
+    page = FakePage.new(page_hrefs: {2 => href})
+
+    assert_equal href, @scraper.send(:page_url, page, 2, "https://example.test/v2/checkedout")
+  end
+
+  def test_page_url_is_built_without_a_link
+    assert_equal "https://example.test/v2/holds?page=2",
+      @scraper.send(:page_url, FakePage.new, 2, "https://example.test/v2/holds")
+    assert_equal "https://example.test/v2/holds?page=2",
+      @scraper.send(:page_url, RaisingPage.new, 2, "https://example.test/v2/holds")
+  end
+
+  # --- check_for_repeated_items -------------------------------------------
+
+  # The 2026-12-09 failure: page 2 switched to page 1 partway through, so it
+  # came back with its first items right and the rest copied from page 1.
+  def test_repeated_items_abandon_the_scrape
+    earlier = [checkout(item_id: "a"), checkout(item_id: "b")]
+    page_items = [checkout(item_id: "c"), checkout(item_id: "b")]
+
+    error = assert_raises(LibraryScraper::IncompleteScrapeError) do
+      @scraper.send(:check_for_repeated_items, page_items, earlier, "Checkouts", 2, "Josh")
+    end
+    assert_match(/page 2 for Josh repeats 1 item/, error.message)
+  end
+
+  def test_new_items_pass_the_repeat_check
+    earlier = [checkout(item_id: "a")]
+
+    assert_nil @scraper.send(:check_for_repeated_items, [checkout(item_id: "b")], earlier, "Holds", 2, "Josh")
+  end
+
   # --- format_duration ----------------------------------------------------
 
   def test_format_duration_uses_milliseconds_under_a_second
@@ -400,6 +439,10 @@ class TestLibraryScraper < Minitest::Test
     def all
       @elements
     end
+
+    def first
+      @elements.first
+    end
   end
 
   class FakeLink
@@ -418,13 +461,17 @@ class TestLibraryScraper < Minitest::Test
   end
 
   class FakePage
-    def initialize(next_button_count: 0, page_links: [], legacy_items: [])
+    def initialize(next_button_count: 0, page_links: [], legacy_items: [], page_hrefs: {})
       @next_button_count = next_button_count
       @page_links = page_links
       @legacy_items = legacy_items
+      @page_hrefs = page_hrefs
     end
 
     def locator(selector)
+      href = @page_hrefs.find { |n, _| selector == format(LibraryScraper::PAGE_LINK_SELECTOR, n) }&.last
+      return FakeLocator.new(count: 1, elements: [FakeHrefLink.new(href)]) if href
+
       case selector
       when LibraryScraper::NEXT_BUTTON_SELECTOR
         FakeLocator.new(count: @next_button_count)
@@ -439,6 +486,16 @@ class TestLibraryScraper < Minitest::Test
           elements: @legacy_items.map { |t| FakeLink.new(text: t) }
         )
       end
+    end
+  end
+
+  class FakeHrefLink
+    def initialize(href)
+      @href = href
+    end
+
+    def get_attribute(name)
+      (name == "href") ? @href : nil
     end
   end
 

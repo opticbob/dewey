@@ -102,6 +102,8 @@ class LibraryScraper
   NEXT_BUTTON_SELECTOR = '.cp-pagination button[aria-label*="next" i]:not([disabled]), ' \
                          '.cp-pagination a[aria-label*="next" i]'
   PAGINATION_SELECTOR = ".cp-pagination-item"  # Legacy fallback
+  # The library's own link to page N, formatted with the page number.
+  PAGE_LINK_SELECTOR = 'a.pagination-item__link[data-page="%d"]'
 
   # Hard safety cap on pagination. BiblioCommons serves page 1's content for
   # out-of-range ?page=N values rather than 404ing, so a "next" control that is
@@ -471,6 +473,7 @@ class LibraryScraper
         break
       end
       seen_fingerprints << fingerprint
+      check_for_repeated_items(page_checkouts, all_checkouts, "Checkouts", current_page, patron_name)
 
       all_checkouts.concat(page_checkouts)
       total_items_processed += checkout_items.length
@@ -485,7 +488,7 @@ class LibraryScraper
         break
       elsif has_next_page?(page, current_page)
         current_page += 1
-        next_page_url = "#{checkout_url}?page=#{current_page}"
+        next_page_url = page_url(page, current_page, checkout_url)
         @logger.debug "Navigating to next page: #{next_page_url}"
         page.goto(next_page_url, waitUntil: NAVIGATION_WAIT_UNTIL)
         sleep(self.class.page_settle_seconds)
@@ -671,6 +674,7 @@ class LibraryScraper
         break
       end
       seen_fingerprints << fingerprint
+      check_for_repeated_items(page_holds, all_holds, "Holds", current_page, patron_name)
 
       all_holds.concat(page_holds)
       total_items_processed += hold_items.length
@@ -685,7 +689,7 @@ class LibraryScraper
         break
       elsif has_next_page?(page, current_page)
         current_page += 1
-        next_page_url = "#{holds_url}?page=#{current_page}"
+        next_page_url = page_url(page, current_page, holds_url)
         @logger.debug "Navigating to next page: #{next_page_url}"
         page.goto(next_page_url, waitUntil: NAVIGATION_WAIT_UNTIL)
         sleep(self.class.page_settle_seconds)
@@ -874,6 +878,35 @@ class LibraryScraper
     @logger.info "Dumped page HTML to #{path}"
   rescue => e
     @logger.warn "Could not dump page HTML (#{label}): #{e.message}"
+  end
+
+  # The URL of page `page_number`, taken from the library's own pagination
+  # link. BiblioCommons moved checkouts to /v2/checkedout/out and sends
+  # /v2/checkedout?page=N there client-side, dropping the page number. That
+  # lands a moment after the list renders, so a built URL showed page 2 and
+  # then switched to page 1 partway through reading it. The URL is built only
+  # when the page has no such link.
+  def page_url(page, page_number, base_url)
+    link = page.locator(format(PAGE_LINK_SELECTOR, page_number))
+    href = link.first.get_attribute("href") if link.count > 0
+    (href.nil? || href.empty?) ? "#{base_url}?page=#{page_number}" : href
+  rescue => e
+    @logger.debug "Could not read the link to page #{page_number}: #{e.message}"
+    "#{base_url}?page=#{page_number}"
+  end
+
+  # A later page holding items already collected means the list changed while
+  # it was being read: the page re-rendered, or switched to another page. The
+  # fingerprint check only catches a page repeated whole; a partial repeat
+  # also mixes fields between items, so the scrape is abandoned rather than
+  # recorded with duplicates and mismatched titles, authors and covers.
+  def check_for_repeated_items(page_items, earlier_items, label, page_number, patron_name)
+    repeated = page_items.map { |item| item["item_id"] } & earlier_items.map { |item| item["item_id"] }
+    return if repeated.empty?
+
+    raise IncompleteScrapeError,
+      "#{label} page #{page_number} for #{patron_name} repeats #{repeated.length} " \
+      "item(s) from earlier pages; the list changed while it was being read"
   end
 
   def page_fingerprint(items)

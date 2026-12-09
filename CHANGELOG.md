@@ -9,6 +9,17 @@ says what changed from a user's point of view, not which files moved.
 
 ## 2026-12-09
 
+### Fixed
+
+- **Checkouts on a second page are no longer duplicated or mixed up.** The
+  library moved its checkouts page, and its old page-2 address now shows page
+  2 briefly before switching back to page 1. Dewey read page 2 while it
+  switched, so a patron with more than 25 checkouts saw items from page 1
+  listed twice. Page-2 items were flagged "not seen", and some rows got
+  another book's author and cover. Dewey now follows the library's own link to
+  each page. If a page ever repeats items from an earlier page, the scrape is
+  thrown away instead of saved, and the previous data stays on screen.
+
 ### Changed
 
 - **The format chips now count checked-out items only.** Holds no longer add
