@@ -217,6 +217,68 @@ class TestAppRefresh < Minitest::Test
     assert_equal({"Book" => 1}, body["types"]["physical"])
   end
 
+  def seed_waiting
+    store = DeweyApp.shared_data_store
+    store.save_checkouts([
+      {"item_id" => "1", "patron_name" => "Josh", "title" => "Moby-Dick",
+       "due_date" => (Date.today + 7).to_s, "type" => "Book", "people_waiting" => 3},
+      {"item_id" => "2", "patron_name" => "Josh", "title" => "Persuasion",
+       "due_date" => (Date.today + 7).to_s, "type" => "eBook", "people_waiting" => 0}
+    ])
+    store.save_holds([
+      {"item_id" => "3", "patron_name" => "Josh", "title" => "Middlemarch", "status" => "not ready"}
+    ])
+  end
+
+  def test_others_waiting_card_toggles_the_filter_on_both_pages
+    seed_waiting
+
+    [["/", "/?waiting=1"], ["/patron/Josh", "/patron/Josh?waiting=1"]].each do |path, filtered|
+      get path
+      assert_includes last_response.body, "Others Waiting"
+      assert_includes last_response.body, %(href="#{filtered}" class="stat-card-link"),
+        "#{path} card should turn the filter on"
+
+      get filtered
+      assert_includes last_response.body, "Moby-Dick"
+      refute_includes last_response.body, "Persuasion", "#{filtered} should hide unwanted checkouts"
+      refute_includes last_response.body, "Middlemarch", "#{filtered} should hide holds"
+      assert_includes last_response.body, %(href="#{path}" class="stat-card-link" aria-current="page"),
+        "#{filtered} card should turn the filter off"
+    end
+  end
+
+  # The filter composes with format and type, and survives moving around.
+  def test_waiting_filter_is_kept_in_links
+    seed_waiting
+
+    get "/?format=physical&waiting=1"
+    assert_includes last_response.body, 'href="/?format=digital&amp;waiting=1"'
+    assert_includes last_response.body, 'href="/?format=physical&amp;type=Book&amp;waiting=1"'
+    assert_includes last_response.body, 'href="/patron/Josh?format=physical&waiting=1"'
+    assert_includes last_response.body, 'href="/?format=physical" class="stat-card-link" aria-current="page"'
+  end
+
+  def test_empty_waiting_page_offers_a_way_back
+    seed_waiting
+
+    get "/patron/Josh?format=digital&waiting=1"
+    assert_includes last_response.body, "Josh has no checkouts with someone waiting right now"
+    assert_includes last_response.body, '<a href="/patron/Josh?format=digital">Show all items</a>'
+  end
+
+  def test_api_accepts_the_waiting_filter
+    seed_waiting
+
+    get "/api/status?waiting=1"
+    body = JSON.parse(last_response.body)
+    assert_equal ["Moby-Dick"], body["checkouts"].map { |i| i["title"] }
+    assert_empty body["holds"]
+
+    get "/api/patron/Josh"
+    assert_equal 1, JSON.parse(last_response.body)["stats"]["checkouts_waiting"]
+  end
+
   # A patron's page shows only their own failures.
   def test_patron_page_shows_only_that_patrons_failures
     store = DeweyApp.shared_data_store

@@ -59,14 +59,16 @@ class DataStore
   # patron with only digital items stays in the header under "Physical".
   # `types` counts every item by type, grouped physical/digital, for the
   # filter's chips; it ignores the filters so the other choices stay visible.
-  def get_all_data(format: nil, type: nil)
+  # `waiting` keeps only checkouts another patron has on hold, which will not
+  # renew; holds are dropped, since nobody can be waiting on a hold of ours.
+  def get_all_data(format: nil, type: nil, waiting: false)
     checkouts_data = read_json_file("checkouts.json") || {}
     holds_data = read_json_file("holds.json") || {}
 
     checkouts = checkouts_data["checkouts"] || []
     holds = holds_data["holds"] || []
-    shown_checkouts = filter_items(checkouts, format, type)
-    shown_holds = filter_items(holds, format, type)
+    shown_checkouts = filter_items(checkouts, format, type, waiting)
+    shown_holds = waiting ? [] : filter_items(holds, format, type)
 
     {
       checkouts: sort_checkouts(shown_checkouts),
@@ -80,13 +82,13 @@ class DataStore
     }
   end
 
-  def get_patron_data(patron_name, format: nil, type: nil)
+  def get_patron_data(patron_name, format: nil, type: nil, waiting: false)
     all_data = get_all_data
 
     checkouts = all_data[:checkouts].select { |item| item["patron_name"] == patron_name }
     holds = all_data[:holds].select { |item| item["patron_name"] == patron_name }
-    shown_checkouts = filter_items(checkouts, format, type)
-    shown_holds = filter_items(holds, format, type)
+    shown_checkouts = filter_items(checkouts, format, type, waiting)
+    shown_holds = waiting ? [] : filter_items(holds, format, type)
 
     {
       checkouts: shown_checkouts,
@@ -389,13 +391,19 @@ class DataStore
     File.write(file_path, JSON.pretty_generate(data))
   end
 
-  def filter_items(items, format, type)
+  def filter_items(items, format, type, waiting = false)
     items = case format
     when "digital" then items.select { |item| self.class.digital?(item) }
     when "physical" then items.reject { |item| self.class.digital?(item) }
     else items
     end
-    type ? items.select { |item| item["type"] == type } : items
+    items = items.select { |item| item["type"] == type } if type
+    waiting ? items.select { |item| others_waiting?(item) } : items
+  end
+
+  # Another patron has this checkout on hold, so it will not auto-renew.
+  def others_waiting?(item)
+    item["people_waiting"].to_i > 0
   end
 
   # {"physical" => {"Book" => 3, "DVD" => 1}, "digital" => {"eBook" => 2}},
@@ -455,6 +463,7 @@ class DataStore
       holds_ready: holds.count { |item| hold_ready?(item) },
       items_overdue: items_overdue,
       items_due_soon: items_due_soon,
+      checkouts_waiting: checkouts.count { |item| others_waiting?(item) },
       due_soon_days: due_soon_days,
       patrons: patron_names.sort,
       # Per-patron checkout counts, for the header links. A patron with only

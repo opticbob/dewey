@@ -4,7 +4,9 @@
   table it summarises. `show_patrons` adds the family-member count, which
   only makes sense on the dashboard. `show_breakdown` adds the
   physical/digital split, which is dropped while a format filter is on since
-  one side would always read zero.
+  one side would always read zero. The others-waiting card is the one card
+  that filters instead of jumping to a table: it toggles ?waiting=1 on
+  `base_path`, keeping the format and type filters.
 %>
 <div class="stats-grid">
     <a href="#checkouts" class="stat-card-link">
@@ -30,6 +32,16 @@
                 <%= stats[:items_due_soon] %>
             </span>
             <span class="stat-label">Due in <%= stats[:due_soon_days] %> Days</span>
+        </div>
+    </a>
+    <a href="<%= Rack::Utils.escape_html(with_format(base_path, @format, @type, waiting: !@waiting)) %>" class="stat-card-link"<%= ' aria-current="page"' if @waiting %>
+       title="<%= @waiting ? "Show all items" : "Show only checkouts someone else is waiting on" %>">
+        <div class="stat-card">
+            <span class="stat-number" style="color: <%= (stats[:checkouts_waiting] > 0) ? "#f57c00" : "#388e3c" %>">
+                <%= stats[:checkouts_waiting] %>
+            </span>
+            <span class="stat-label">Others Waiting</span>
+            <span class="stat-breakdown">won't renew</span>
         </div>
     </a>
     <a href="#holds" class="stat-card-link">

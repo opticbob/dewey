@@ -11,7 +11,7 @@
             </div>
         <% end %>
         <div>
-            <a href="<%= with_format("/", @format, @type) %>" style="margin-right: 1rem; color: #667eea; text-decoration: none;">← Back to Family Dashboard</a>
+            <a href="<%= with_format("/", @format, @type, waiting: @waiting) %>" style="margin-right: 1rem; color: #667eea; text-decoration: none;">← Back to Family Dashboard</a>
             <form method="post" action="/refresh" style="display: inline;">
                 <button type="submit" class="refresh-btn">🔄 Refresh Now</button>
             </form>
@@ -24,7 +24,7 @@
 <%= erb :_scrape_failures, locals: { failures: @scrape_failures } %>
 
 <% if @data && @data[:stats] %>
-    <%= erb :_stats_grid, locals: { stats: @data[:stats], show_patrons: false, show_breakdown: @format.nil? && @type.nil? } %>
+    <%= erb :_stats_grid, locals: { stats: @data[:stats], base_path: patron_path, show_patrons: false, show_breakdown: @format.nil? && @type.nil? && !@waiting } %>
 <% end %>
 
 <% if @data && @data[:checkouts] && !@data[:checkouts].empty? %>
@@ -38,7 +38,10 @@
 <% if (!@data || (@data[:checkouts]&.empty? && @data[:holds]&.empty?)) %>
     <div class="empty-state">
         <div class="empty-state-icon">📚</div>
-        <% if @format || @type %>
+        <% if @waiting %>
+            <h3><%= @patron_name %> has no checkouts with someone waiting right now</h3>
+            <p><a href="<%= Rack::Utils.escape_html(with_format(patron_path, @format, @type)) %>">Show all items</a></p>
+        <% elsif @format || @type %>
             <h3><%= @patron_name %> has no <%= Rack::Utils.escape_html(@type || @format) %> items right now</h3>
             <p><a href="<%= patron_path %>">Show all items</a></p>
         <% else %>

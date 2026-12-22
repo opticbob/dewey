@@ -7,6 +7,18 @@ the work landed on `main` rather than by version number. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) loosely: each entry
 says what changed from a user's point of view, not which files moved.
 
+## 2026-12-22
+
+### Added
+
+- **An "Others Waiting" card shows checkouts someone else has on hold.**
+  These items won't auto-renew, so their due date is when they have to go
+  back. The card counts them on the dashboard and each patron page; click it
+  to list only those checkouts, and click again to show everything. The
+  filter combines with the format and type filters and stays on as you move
+  between patrons. `/api/status` and `/api/patron/:name` accept `?waiting=1`
+  too, and their stats include a `checkouts_waiting` count.
+
 ## 2026-12-09
 
 ### Fixed

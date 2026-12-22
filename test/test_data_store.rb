@@ -324,6 +324,43 @@ class TestDataStore < Minitest::Test
       @store.get_patron_data("Josh", type: "DVD")[:types])
   end
 
+  def seed_waiting
+    @store.save_checkouts([
+      checkout(item_id: "wanted", patron_name: "Josh", type: "Book", people_waiting: 2),
+      checkout(item_id: "wanted-ebook", patron_name: "Jett", type: "eBook", people_waiting: 1),
+      checkout(item_id: "free", patron_name: "Josh", type: "Book", people_waiting: 0),
+      checkout(item_id: "unscraped", patron_name: "Josh", type: "Book")
+    ])
+    @store.save_holds([hold(item_id: "held", patron_name: "Josh")])
+  end
+
+  # A checkout scraped before people_waiting existed has no count at all, and
+  # must read as nobody waiting rather than raising.
+  def test_stats_count_checkouts_others_are_waiting_on
+    seed_waiting
+
+    assert_equal 2, @store.get_all_data[:stats][:checkouts_waiting]
+    assert_equal 1, @store.get_all_data(format: "physical")[:stats][:checkouts_waiting]
+    assert_equal 1, @store.get_patron_data("Josh")[:stats][:checkouts_waiting]
+  end
+
+  def test_waiting_filter_keeps_only_waited_on_checkouts_and_drops_holds
+    seed_waiting
+
+    data = @store.get_all_data(waiting: true)
+    assert_equal %w[wanted wanted-ebook], data[:checkouts].map { |i| i["item_id"] }.sort
+    assert_empty data[:holds]
+    assert_equal 2, data[:stats][:total_checkouts]
+    assert_equal %w[Jett Josh], data[:stats][:patrons]
+
+    patron = @store.get_patron_data("Josh", waiting: true)
+    assert_equal %w[wanted], patron[:checkouts].map { |i| i["item_id"] }
+    assert_empty patron[:holds]
+
+    combined = @store.get_all_data(format: "physical", type: "Book", waiting: true)
+    assert_equal %w[wanted], combined[:checkouts].map { |i| i["item_id"] }
+  end
+
   def test_stats_count_holds_ready_for_pickup
     @store.save_holds([
       hold(item_id: "r1", status: "ready"),

@@ -131,6 +131,11 @@
         }
 
         /* Cards that are not links should not look interactive. */
+        /* The others-waiting card while its filter is on. */
+        .stat-card-link[aria-current="page"] .stat-card {
+            box-shadow: 0 0 0 3px #667eea;
+        }
+
         .stat-card--static {
             cursor: default;
         }
@@ -936,11 +941,11 @@
                     Dewey Library Tracker
                 </a>
                 <nav class="nav-links">
-                    <a href="<%= with_format("/", @format, @type) %>">Dashboard</a>
+                    <a href="<%= with_format("/", @format, @type, waiting: @waiting) %>">Dashboard</a>
                     <% if @data && @data[:stats] && @data[:stats][:patrons] %>
                         <% @data[:stats][:patrons].each do |patron| %>
                             <% checkout_count = @data[:stats][:checkouts_by_patron]&.fetch(patron, 0) || 0 %>
-                            <a href="<%= with_format("/patron/#{ERB::Util.url_encode(patron)}", @format, @type) %>"
+                            <a href="<%= with_format("/patron/#{ERB::Util.url_encode(patron)}", @format, @type, waiting: @waiting) %>"
                                title="<%= patron %> has <%= checkout_count %> <%= (checkout_count == 1) ? "checkout" : "checkouts" %>">
                                 <%= patron %><span class="nav-count"><%= checkout_count %></span>
                             </a>

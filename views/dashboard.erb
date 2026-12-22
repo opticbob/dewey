@@ -20,7 +20,7 @@
 <%= erb :_scrape_failures, locals: { failures: @scrape_failures } %>
 
 <% if @data && @data[:stats] %>
-    <%= erb :_stats_grid, locals: { stats: @data[:stats], show_patrons: true, show_breakdown: @format.nil? && @type.nil? } %>
+    <%= erb :_stats_grid, locals: { stats: @data[:stats], base_path: "/", show_patrons: true, show_breakdown: @format.nil? && @type.nil? && !@waiting } %>
 <% end %>
 
 <% if @data && @data[:checkouts] && !@data[:checkouts].empty? %>
@@ -34,7 +34,10 @@
 <% if (!@data || (@data[:checkouts]&.empty? && @data[:holds]&.empty?)) %>
     <div class="empty-state">
         <div class="empty-state-icon">📚</div>
-        <% if @format || @type %>
+        <% if @waiting %>
+            <h3>No checkouts with someone waiting right now</h3>
+            <p><a href="<%= Rack::Utils.escape_html(with_format("/", @format, @type)) %>">Show all items</a></p>
+        <% elsif @format || @type %>
             <h3>No <%= Rack::Utils.escape_html(@type || @format) %> items right now</h3>
             <p><a href="/">Show all items</a></p>
         <% else %>

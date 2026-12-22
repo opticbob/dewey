@@ -5,6 +5,6 @@
 %>
 <nav class="format-filter" aria-label="Show items by format">
     <% [[nil, "All"], ["physical", "Physical"], ["digital", "Digital"]].each do |value, label| %>
-        <a href="<%= with_format(base_path, value) %>"<%= ' aria-current="page"' if value == @format %>><%= label %></a>
+        <a href="<%= Rack::Utils.escape_html(with_format(base_path, value, waiting: @waiting)) %>"<%= ' aria-current="page"' if value == @format %>><%= label %></a>
     <% end %>
 </nav>

@@ -139,7 +139,8 @@ class DeweyApp < Sinatra::Base
   get "/" do
     @format = format_filter
     @type = type_filter
-    @data = @data_store.get_all_data(format: @format, type: @type)
+    @waiting = waiting_filter
+    @data = @data_store.get_all_data(format: @format, type: @type, waiting: @waiting)
     @scrape_failures = @data_store.get_recent_scrape_failures
     erb :dashboard
   end
@@ -148,7 +149,8 @@ class DeweyApp < Sinatra::Base
     patron_name = params[:name]
     @format = format_filter
     @type = type_filter
-    @data = @data_store.get_patron_data(patron_name, format: @format, type: @type)
+    @waiting = waiting_filter
+    @data = @data_store.get_patron_data(patron_name, format: @format, type: @type, waiting: @waiting)
     @patron_name = patron_name
     # Only this patron's failures: another patron's login trouble says nothing
     # about whether this page's data is current.
@@ -171,11 +173,11 @@ class DeweyApp < Sinatra::Base
 
   # API Routes for Home Assistant
   get "/api/status" do
-    json @data_store.get_all_data(format: format_filter, type: type_filter)
+    json @data_store.get_all_data(format: format_filter, type: type_filter, waiting: waiting_filter)
   end
 
   get "/api/patron/:name" do
-    json @data_store.get_patron_data(params[:name], format: format_filter, type: type_filter)
+    json @data_store.get_patron_data(params[:name], format: format_filter, type: type_filter, waiting: waiting_filter)
   end
 
   get "/api/missing-items" do
@@ -263,9 +265,14 @@ class DeweyApp < Sinatra::Base
       params[:type] unless params[:type].to_s.strip.empty?
     end
 
-    # A link to `path` that keeps the given format and type filters.
-    def with_format(path, format, type = nil)
-      query = URI.encode_www_form({format: format, type: type}.compact)
+    # The ?waiting=1 filter: only checkouts another patron is waiting on.
+    def waiting_filter
+      params[:waiting] == "1"
+    end
+
+    # A link to `path` that keeps the given format, type and waiting filters.
+    def with_format(path, format, type = nil, waiting: false)
+      query = URI.encode_www_form({format: format, type: type, waiting: ("1" if waiting)}.compact)
       query.empty? ? path : "#{path}?#{query}"
     end
 

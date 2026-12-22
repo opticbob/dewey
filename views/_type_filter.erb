@@ -13,7 +13,7 @@
     <nav class="type-filter" aria-label="Show items of one type">
         <% types.each do |type, count| %>
             <% current = type == @type %>
-            <a href="<%= Rack::Utils.escape_html(with_format(base_path, @format, current ? nil : type)) %>"<%= ' aria-current="page"' if current %>>
+            <a href="<%= Rack::Utils.escape_html(with_format(base_path, @format, current ? nil : type, waiting: @waiting)) %>"<%= ' aria-current="page"' if current %>>
                 <%= Rack::Utils.escape_html(type) %><span class="type-count"><%= count %></span>
             </a>
         <% end %>
